@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="stats.css">
+
+    <title>Chess</title>
+
+    <link rel="preconnect" href="https://fonts.gstatic.com">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+    <header class="Header"
+        style="display: flex; align-items: center; justify-content: space-between; padding-right: 2vw;">
+        <div style="display: flex; align-items: center;">
+            <h1 class="headerTitle" style="display: inline;">Chess</h1>
+            <a href="index.html" style="display:inline-block; margin-left:2vw; background: rgb(174, 174, 174); 
+          border:none; border-radius:5px; padding:0.6vh 1.2vw; 
+          font-weight:900; color: rgb(52,52,52); text-decoration:none; 
+          font-family: 'Montserrat', sans-serif; cursor:pointer; transition:background 0.3s;">
+                Play
+            </a>
+            <a href="stats.html" class="LinkItem" style="margin-left: 2vw;">Stats</a>
+        </div>
+
+        <!-- Right section: Username + Logout -->
+        <div style="display: flex; align-items: center; gap: 1vw;">
+            <h2 class="name" id="usernameDisplay" style="font-weight: 600; color: rgb(255, 255, 255);">Player</h2>
+            <button onclick="logout()" id="logoutBtn"
+                style="background: rgb(231, 76, 60); color: white; border: none; border-radius: 5px; padding: 0.6vh 1vw; font-weight: 600; cursor: pointer; transition: all 0.3s;">
+                Logout
+            </button>
+        </div>
+    </header>
+
+    <div class="Container">
+        <div id="Board"></div>
+    </div>
+
+    <div class="buttonsContainer">
+        <button class="resignButton" onclick="resign()">Resign</button>
+        <button class="drawButton" onclick="drawGame()">Draw</button>
+    </div>
+
+    <div class="CapturedPiecesContainer">
+        <div class="WhitePiecesCaptured"></div>
+        <div class="BlackPiecesCaptured"></div>
+    </div>
+
+    <script src="Scripts/Pieces.js"></script>
+    <script src="Scripts/app.js"></script>
+    <script src="Scripts/ComputerPlayer.js"></script>
+
+    <script>
+        const API_URL = 'http://localhost:3000';
+
+        // 🚨 Redirect to login if not logged in
+        if (sessionStorage.getItem('isLoggedIn') !== 'true') {
+            window.location.href = 'login.html';
+        }
+
+        // 🧠 Show username from session
+        const usernameDisplay = document.getElementById('usernameDisplay');
+        const username = sessionStorage.getItem('username');
+        if (username && usernameDisplay) {
+            usernameDisplay.textContent = username.charAt(0).toUpperCase() + username.slice(1);
+        }
+
+        // 📊 Update game stats in database
+        async function updateStats(result) {
+            const authToken = sessionStorage.getItem('authToken');
+            
+            if (!authToken) {
+                console.error('No auth token found');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/update-stats`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${authToken}`
+                    },
+                    body: JSON.stringify({ result })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    console.log('Stats updated:', data.stats);
+                } else {
+                    console.error('Failed to update stats:', data.error);
+                }
+            } catch (error) {
+                console.error('Error updating stats:', error);
+            }
+        }
+
+        // 🚪 Logout function
+        function logout() {
+            if (confirm("Are you sure you want to log out?")) {
+                sessionStorage.clear();
+                window.location.href = 'login.html';
+            }
+        }
+
+        // Hover effect for logout button
+        const logoutBtn = document.getElementById('logoutBtn');
+        logoutBtn.addEventListener('mouseover', () => logoutBtn.style.background = 'rgb(192, 57, 43)');
+        logoutBtn.addEventListener('mouseout', () => logoutBtn.style.background = 'rgb(231, 76, 60)');
+
+        // 🏳️ Override resign function to update database
+        const originalResign = window.resign;
+        window.resign = function() {
+            if (confirm("Are you sure you want to resign?")) {
+                // Update stats - player loses when they resign
+                updateStats('loss');
+                
+                // Call original resign function if it exists
+                if (typeof originalResign === 'function') {
+                    originalResign();
+                }
+            }
+        };
+
+        // 🤝 Override draw function to not affect stats
+        const originalDrawGame = window.drawGame;
+        window.drawGame = function() {
+            if (confirm("Offer a draw?")) {
+                // Draw doesn't count as win or loss
+                // Just call original function
+                if (typeof originalDrawGame === 'function') {
+                    originalDrawGame();
+                }
+                alert("Game ended in a draw!");
+            }
+        };
+
+        // 🎯 Add function to call when player wins (you'll need to call this from your game logic)
+        window.playerWon = function() {
+            updateStats('win');
+            alert("Congratulations! You won!");
+        };
+
+        // 💻 Add function to call when computer wins
+        window.computerWon = function() {
+            updateStats('loss');
+            alert("Computer won! Better luck next time.");
+        };
+    </script>
+
+</body>
+
+</html>
